@@ -9,6 +9,9 @@
 
 #include "blob_format_importers.hpp"
 #include "compiled_model.hpp"
+#ifdef OPENVINO_NPU_DSL
+#    include "dsl/compiled_model.hpp"
+#endif
 #include "intel_npu/common/compiler_adapter_factory.hpp"
 #include "intel_npu/common/device_helpers.hpp"
 #include "intel_npu/common/icompiler_adapter.hpp"
@@ -267,6 +270,14 @@ std::shared_ptr<ov::ICompiledModel> Plugin::compile_model(const std::shared_ptr<
                                                           const ov::AnyMap& properties) const {
     OV_ITT_SCOPED_TASK(itt::domains::NPUPlugin, "Plugin::compile_model");
     update_global_properties(properties);
+
+    if (properties.count("NPU_DSL_PACKAGE")) {
+#ifdef OPENVINO_NPU_DSL
+        return dsl::compile_model(model, shared_from_this(), properties, utils::getDeviceArchitecture(_backend, ""));
+#else
+        OPENVINO_THROW("NPU_DSL_PACKAGE requires a build with ENABLE_NPU_DSL=ON");
+#endif
+    }
 
     // Before going any further: if
     // ... 1 - NPUW mode is activated
@@ -554,6 +565,7 @@ ov::SoPtr<ov::IRemoteContext> Plugin::get_default_context(const ov::AnyMap&) con
 
 std::shared_ptr<ov::ICompiledModel> Plugin::import_model(std::istream& stream, const ov::AnyMap& properties) const {
     OV_ITT_SCOPED_TASK(itt::domains::NPUPlugin, "Plugin::import_model(std::istream)");
+    OPENVINO_ASSERT(!properties.count("NPU_DSL_PACKAGE"), "DSL import and caching are unsupported");
     update_global_properties(properties);
 
     _logger.debug("Importing a compiled model from the given stream");
@@ -583,6 +595,7 @@ std::shared_ptr<ov::ICompiledModel> Plugin::import_model(std::istream& stream, c
 std::shared_ptr<ov::ICompiledModel> Plugin::import_model(const ov::Tensor& compiledBlob,
                                                          const ov::AnyMap& properties) const {
     OV_ITT_SCOPED_TASK(itt::domains::NPUPlugin, "Plugin::import_model(ov::Tensor)");
+    OPENVINO_ASSERT(!properties.count("NPU_DSL_PACKAGE"), "DSL import and caching are unsupported");
     update_global_properties(properties);
 
     _logger.debug("Importing a compiled model from the given tensor");

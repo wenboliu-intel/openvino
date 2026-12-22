@@ -1,0 +1,12 @@
+#pragma once
+
+namespace intel_npu::dsl::package_config {
+struct Artifact {
+    const char* name;
+    const char* sha256;
+};
+inline constexpr Artifact artifacts[] = {
+@DSL_ARTIFACTS@
+};
+inline constexpr char model_id[] = "@DSL_MODEL_ID@";
+}
